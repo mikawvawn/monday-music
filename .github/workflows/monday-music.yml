@@ -7,6 +7,10 @@ on:
 
 concurrency: monday-music-deploy
 
+permissions:
+  contents: read
+  actions: write # lets the keepalive step re-enable this workflow
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
@@ -17,6 +21,15 @@ jobs:
         with:
           node-version: "20"
           cache: "npm"
+
+      # GitHub disables scheduled workflows in public repos after 60 days with no
+      # commits. Re-enabling from inside the run keeps the weekly schedule alive.
+      - name: Keep schedule enabled
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/monday-music.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - run: npm ci
       - run: npm run build

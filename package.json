@@ -9,7 +9,8 @@
     "dev": "ts-node src/index.ts",
     "test": "tsc && node --test dist/*.test.js",
     "setup:env": "bash scripts/setup-env.sh",
-    "debug:releases": "node dist/debugReleases.js"
+    "debug:releases": "node dist/debugReleases.js",
+    "auth": "node dist/auth.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0"

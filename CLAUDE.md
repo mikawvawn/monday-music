@@ -9,6 +9,7 @@ npm run build         # tsc → dist/
 npm test              # tsc + node --test dist/*.test.js
 npm start             # run pipeline → writes public/index.html (the static site)
 npm run dev           # ts-node (skips build step, for quick iteration)
+npm run auth -- --set-secret  # re-authorize Spotify, update .env + GitHub secret (needs a browser)
 npm run debug:releases  # full pipeline instrumentation — writes two CSVs to /tmp/
 fly deploy --remote-only  # build nginx image from public/ + deploy to Fly
 ```
@@ -130,6 +131,17 @@ To push source changes:
 npm run build  # catch TS errors locally first
 git push origin main
 ```
+
+## Spotify token expiry
+
+Spotify refresh tokens expire 6 months after authorization (policy since Jul 20, 2026;
+https://developer.spotify.com/blog/2026-06-18-refresh-token-expiration). Refreshing does not extend
+them. When the weekly run fails with `invalid_grant`, run `npm run auth -- --set-secret` on a Mac
+(`src/auth.ts`). Redirect URI `http://127.0.0.1:8888/callback` must be listed in the Spotify app
+dashboard (override with `SPOTIFY_REDIRECT_URI`). Scopes: `user-read-recently-played user-top-read`.
+
+GitHub disables scheduled workflows in public repos after 60 days with no commits. The workflow
+re-enables itself on each scheduled run to prevent that.
 
 ## Session Notes (Jul 2026)
 
