@@ -1,0 +1,50 @@
+name: Spotify re-auth
+
+# Gets a new Spotify refresh token using the client ID/secret stored in repo secrets,
+# without anyone needing to read those secrets. Everything sensitive is printed only
+# encrypted to an RSA public key committed by the person doing the re-auth.
+#
+# Step 1: commit .github/spotify-auth/pubkey.pem (RSA 2048, PEM). Run prints CLIENT_ID_ENC.
+# Step 2: decrypt the client ID, approve in the browser, commit the auth code to
+#         .github/spotify-auth/code.txt. Run prints REFRESH_TOKEN_ENC.
+# Step 3: decrypt locally, `gh secret set SPOTIFY_REFRESH_TOKEN`, delete the request files.
+# Decrypt: base64 -D | openssl pkeyutl -decrypt -inkey priv.pem -pkeyopt rsa_padding_mode:oaep
+
+on:
+  push:
+    paths: [".github/spotify-auth/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  auth:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exchange or reveal (encrypted)
+        env:
+          CID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          CSEC: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+        run: |
+          dir=.github/spotify-auth
+          if [ ! -s "$dir/pubkey.pem" ]; then echo "No $dir/pubkey.pem, nothing to do"; exit 0; fi
+          redirect=$(cat "$dir/redirect.txt" 2>/dev/null || echo "http://127.0.0.1:8888/callback")
+          enc() { openssl pkeyutl -encrypt -pubin -inkey "$dir/pubkey.pem" -pkeyopt rsa_padding_mode:oaep | base64 -w0; }
+          if [ -s "$dir/code.txt" ]; then
+            resp=$(curl -sS -u "$CID:$CSEC" \
+              -d grant_type=authorization_code \
+              --data-urlencode "code=$(tr -d '[:space:]' < "$dir/code.txt")" \
+              --data-urlencode "redirect_uri=$redirect" \
+              https://accounts.spotify.com/api/token)
+            rt=$(echo "$resp" | jq -r '.refresh_token // empty')
+            if [ -z "$rt" ]; then
+              echo "Exchange failed: $(echo "$resp" | jq -c 'del(.access_token)' 2>/dev/null || echo "$resp")"
+              exit 1
+            fi
+            echo "::add-mask::$rt"
+            echo "REFRESH_TOKEN_ENC=$(printf %s "$rt" | enc)"
+          else
+            echo "CLIENT_ID_ENC=$(printf %s "$CID" | enc)"
+          fi

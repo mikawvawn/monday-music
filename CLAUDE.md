@@ -140,6 +140,10 @@ them. When the weekly run fails with `invalid_grant`, run `npm run auth -- --set
 (`src/auth.ts`). Redirect URI `http://127.0.0.1:8888/callback` must be listed in the Spotify app
 dashboard (override with `SPOTIFY_REDIRECT_URI`). Scopes: `user-read-recently-played user-top-read`.
 
+No local credentials? `.github/workflows/spotify-auth.yml` does the code exchange inside Actions
+using the repo secrets, and prints results only encrypted to a public key you commit. Steps are in
+the workflow header.
+
 GitHub disables scheduled workflows in public repos after 60 days with no commits. The workflow
 re-enables itself on each scheduled run to prevent that.
 
