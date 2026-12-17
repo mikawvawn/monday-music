@@ -40,7 +40,16 @@ export async function getAccessToken(): Promise<string> {
     }),
   });
 
-  if (!res.ok) throw new Error(`Token refresh failed: ${await res.text()}`);
+  if (!res.ok) {
+    const body = await res.text();
+    if (body.includes("invalid_grant")) {
+      throw new Error(
+        `Spotify refresh token is no longer valid (${body}). Spotify expires refresh tokens ` +
+          `6 months after authorization. Re-run \`npm run auth -- --set-secret\` to get a new one.`,
+      );
+    }
+    throw new Error(`Token refresh failed: ${body}`);
+  }
   const data = (await res.json()) as { access_token: string };
   return data.access_token;
 }
